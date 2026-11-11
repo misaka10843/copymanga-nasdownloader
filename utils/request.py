@@ -43,6 +43,7 @@ class RequestHandler:
             mounts=mounts,
             follow_redirects=True
         )
+        self.session = self.client  # 兼容现有插件更新 headers 的方式
 
     def _build_url(self, url: str) -> str:
         """智能构建完整URL"""
@@ -65,8 +66,7 @@ class RequestHandler:
                 if response.status_code == 210:
                     log.error(
                         f"[{method}] 请求失败 (状态码: {response.status_code})，URL: {full_url}，信息为：{response.json().get('message')}\n 对于210只能更换代理或者等待1小时后重试，我们无能为力")
-                    import sys
-                    sys.exit(1)
+                    raise RuntimeError('站点请求受到限制 (HTTP 210)，请稍后重试或检查代理')
                     
                 log.warning(
                     f"[{method}] 请求失败 (状态码: {response.status_code})，URL: {full_url}，尝试第 {attempt}/{self.retries} 次...")
@@ -74,7 +74,8 @@ class RequestHandler:
             except httpx.RequestError as e:
                 log.warning(f"[{method}] 请求异常: {e}，URL: {full_url}，尝试第 {attempt}/{self.retries} 次...")
 
-            time.sleep(self.delay)
+            if attempt < self.retries:
+                time.sleep(self.delay)
 
         log.error(f"[{method}] 请求失败: 超过最大重试次数 ({self.retries})，URL: {full_url}")
         return None

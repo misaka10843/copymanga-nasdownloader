@@ -1,7 +1,7 @@
 FROM node:22-alpine as frontend-builder
 WORKDIR /app/frontend
-COPY frontend/package.json ./
-RUN npm install --legacy-peer-deps
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --legacy-peer-deps
 COPY frontend/ .
 RUN npm run build
 
@@ -11,13 +11,9 @@ WORKDIR /app
 
 RUN apt-get update && apt-get install -y git && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
-COPY requirements-plugins.txt .
-RUN pip install --no-cache-dir fastapi uvicorn apscheduler
-RUN pip install --no-cache-dir -r requirements.txt
-RUN pip install --no-cache-dir -r requirements-plugins.txt
-
 COPY . .
+ARG EXTRAS=all
+RUN pip install --no-cache-dir ".[${EXTRAS}]"
 
 COPY --from=frontend-builder /app/frontend/dist /app/spa_dist
 

@@ -51,6 +51,27 @@
 
         <div class="text-subtitle-2 font-weight-bold text-primary mb-4 d-flex align-center">
           <v-icon size="small" start>mdi-bell-ring</v-icon>
+          JM 与 Yamibo
+        </div>
+        <v-row>
+          <v-col cols="12" md="6">
+            <v-text-field v-model="sysSettings.jm_username" label="JM 用户名" variant="outlined" />
+          </v-col>
+          <v-col cols="12" md="6">
+            <v-text-field v-model="sysSettings.jm_password" label="JM 密码" type="password" variant="outlined" />
+          </v-col>
+          <v-col cols="12">
+            <v-text-field v-model="sysSettings.jm_option_file" label="JM SDK 配置文件路径（可选）" variant="outlined" />
+          </v-col>
+          <v-col cols="12">
+            <v-text-field v-model="sysSettings.yamibo_cookie" label="Yamibo Cookie" type="password" variant="outlined" />
+          </v-col>
+          <v-col cols="12">
+            <v-text-field v-model="sysSettings.yamibo_delay" label="Yamibo 请求间隔（秒，至少 3）" type="number" min="3" variant="outlined" />
+          </v-col>
+        </v-row>
+        <v-divider class="my-6" />
+        <div class="text-subtitle-2 font-weight-bold text-primary mb-4 d-flex align-center">
           消息推送 (Message Pusher)
         </div>
 

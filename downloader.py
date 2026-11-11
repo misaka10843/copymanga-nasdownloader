@@ -18,7 +18,7 @@ log = logging.getLogger(__name__)
 
 def downloader(url: str, filename: str, overwrite: bool = False) -> bool:
     # 检查文件是否已存在
-    if os.path.exists(filename):
+    if os.path.isfile(filename) and os.path.getsize(filename) > 0:
         if overwrite:
             log.warning(f"文件已存在，强制覆盖: {filename}")
         else:
@@ -44,8 +44,10 @@ def downloader(url: str, filename: str, overwrite: bool = False) -> bool:
             log.debug(f"创建目录: {directory}")
 
         # 保存文件
-        with open(filename, 'wb') as f:
+        temporary = f'{filename}.part'
+        with open(temporary, 'wb') as f:
             f.write(response.content)
+        os.replace(temporary, filename)
 
         log.info(f"图片下载成功: {filename}")
         return True
@@ -66,7 +68,9 @@ def postprocess(series_name: str, chapter_name: str, chapter_filename: str, chap
         raise ValueError(f"无效目录: {file_path}")
 
     # 获取并排序文件列表（自然排序）
-    paths = natsorted(source_dir.iterdir(), key=lambda x: x.name)
+    paths = natsorted((p for p in source_dir.iterdir()
+                       if p.is_file() and p.suffix.lower() in {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'}
+                       and '.part.' not in p.name), key=lambda x: x.name)
     if not paths:
         log.error(f"没有在 {file_path} 中找到图片")
         raise RuntimeError(f"没有在 {file_path} 中找到图片")
@@ -102,7 +106,9 @@ def postprocess(series_name: str, chapter_name: str, chapter_filename: str, chap
     # 确保目录存在
     base_dir.mkdir(parents=True, exist_ok=True)
     cbz_path = base_dir / f"{chapter_filename}.cbz"
-    cbz_path.write_bytes(comic.pack())
+    temporary = cbz_path.with_suffix('.cbz.part')
+    temporary.write_bytes(comic.pack())
+    temporary.replace(cbz_path)
     log.info(f"cbz打包成功: {cbz_path}")
     shutil.rmtree(file_path, ignore_errors=True)
     log.info(f"图片删除成功: {file_path}")

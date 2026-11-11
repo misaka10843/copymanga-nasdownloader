@@ -1,5 +1,4 @@
 rich
-dotenv
 python-dotenv
 httpx
 natsort

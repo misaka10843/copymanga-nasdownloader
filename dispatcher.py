@@ -3,18 +3,13 @@ import logging
 from typing import Dict, List, Any
 
 from utils.notify import notifier
+from site_registry import SITE_MODULES
 
 log = logging.getLogger(__name__)
 
 
 class DownloadDispatcher:
-    SITE_MODULES = {
-        "copymanga": "plugins.copymanga.main",
-        "terra_historicus": "plugins.terra_historicus.main",
-        "antbyw": "plugins.antbyw.main",
-        "ganganonline": "plugins.ganganonline.main",
-        "bilibili": "plugins.bilibili.main",
-    }
+    SITE_MODULES = SITE_MODULES
 
     @classmethod
     def download_site(cls, tasks: List[Dict[str, Any]]):

@@ -29,6 +29,41 @@
 
 ## 如何使用
 
+### 可选安装与按需加载
+
+以本项目的订阅、顺序调度、通知和 CBZ 打包为统一入口。站点仅在处理对应订阅时加载；WebUI 获取表单时会读取各站点元数据，但 JM SDK 不会因此导入。
+可选依赖采用 Python 标准 extras：
+
+```bash
+pip install .                 # 核心与 CopyManga、泰拉记事社
+pip install ".[jm,yamibo]"    # 增加 JM 与 Yamibo
+pip install ".[server,jm]"    # WebUI 与 JM
+pip install ".[all]"         # 全部站点与 WebUI
+cmnas                        # 检查并下载订阅
+cmnas-server                 # 启动 WebUI，默认 8000 端口
+```
+
+另有 `antbyw`、`ganganonline`、`bilibili` extras。当前从本地源码安装；发布到 PyPI 后才可使用 `pip install "copymanga-nasdownloader[all]"`。
+Docker 默认安装全部功能，可用 `--build-arg EXTRAS=server,jm,yamibo` 选择依赖。
+WebUI 静态资源仍需构建到运行目录的 `spa_dist`，Docker 会自动构建。
+
+JM 仅支持登录后同步自己的全部收藏夹，图片通过 jmcomic 解码。必须在系统设置填写账号、密码，可选 SDK option 文件路径，或使用 `CMNAS_JM_USERNAME`、`CMNAS_JM_PASSWORD`、`CMNAS_JM_OPTION_FILE`。不支持按任意专辑 ID 下载。
+Yamibo 按关键词订阅漫画区搜索结果，抓取主楼图片附件，需要 `CMNAS_YAMIBO_COOKIE`，`CMNAS_YAMIBO_DELAY` 默认 4 秒且至少 3 秒；也可在系统设置填写。关键词应足够精确，以免下载同名作品。
+
+在 `CMNAS_DATA_PATH/updater.json` 中添加：
+
+```json
+{
+  "jm": [{"mode": "favorites", "name": "JM 收藏夹"}],
+  "yamibo": [{"keyword": "精确作品关键词", "name": "作品名称", "latest_chapter": "", "last_download_date": ""}]
+}
+```
+
+JM 在 `CMNAS_DATA_PATH/jm.sqlite` 保存按账号隔离的历史作品、当前收藏状态、作品元数据、章节打包状态和专辑完成状态。每次完整扫描所有收藏页，再按作品 ID 与历史库比较，不依赖最新 ID 或列表顺序。取消收藏不删除历史或文件；已发现但未完成的作品会继续重试，已完成作品重新收藏不重复下载。只有整次收藏扫描成功才提交快照，登录或分页失败不会清空状态。请持久化并备份该数据库，Docker 的 `/data` 挂载已覆盖它。
+已完成专辑默认跳过详情请求，与原 jm-downloader 行为一致；不检测已完成专辑后来新增的章节。不同专辑的输出目录包含 JM ID，避免同名覆盖。多个账号的进度隔离，密码不写入数据库。
+Yamibo 的 `latest_chapter` 保存帖子 ID，留空首次下载全部匹配项；仅完整下载并成功打包后推进，失败章节保留原图并在下次重试。以帖子 ID 升序处理新帖子，不检测旧帖编辑或回复附件。
+旧 JM SQLite 库采用不同表结构，本次不自动迁移；使用独立 `jm.sqlite`，首次运行会下载全部历史未知收藏。作者监听和交互搜索仍保留在原项目中。
+
 ### 使用webUI/docker
 
 如果您需要使用WebUI或者docker，请确保创建了`.env`文件

@@ -5,18 +5,11 @@ from typing import Dict, List, Any
 
 from utils import config
 from utils.notify import notifier
-from . import copymanga, terra_historicus, antbyw, ganganonline, bilibili
+from site_registry import SITE_MAPPING
 
 log = logging.getLogger(__name__)
 
 # 站点映射
-SITE_MAPPING = {
-    "copymanga": copymanga.CopyMangaUpdater,
-    "terra_historicus": terra_historicus.TerraHistoricusUpdater,
-    "antbyw": antbyw.AntbywUpdater,
-    "ganganonline": ganganonline.GanganOnlineUpdater,
-    "bilibili": bilibili.BilibiliUpdater,
-}
 
 
 def load_updater_json(file_path: str = "updater.json") -> Dict[str, List[Dict]]:
@@ -28,16 +21,8 @@ def load_updater_json(file_path: str = "updater.json") -> Dict[str, List[Dict]]:
         with open(path, 'r', encoding='utf-8') as f:
             data = json.load(f)
 
-            # 验证数据结构
-            for site, records in data.items():
-                site_class = SITE_MAPPING.get(site)
-                if not site_class:
-                    continue
-
-                for record in records:
-                    if not site_class.validate_record(record):
-                        raise ValueError(f"站点 {site} 的记录结构错误")
-
+            if not isinstance(data, dict):
+                raise ValueError('updater.json 必须是站点对象')
             return data
     except Exception as e:
         log.error(f"加载updater.json出错: {e}")
@@ -49,7 +34,13 @@ def process_updates() -> List[Dict[str, Any]]:
     site_data = load_updater_json()
 
     for site_name, records in site_data.items():
-        site_class = SITE_MAPPING.get(site_name)
+        if not records:
+            continue
+        try:
+            site_class = SITE_MAPPING.get(site_name)
+        except ImportError as e:
+            notifier.add_error(site_name, '依赖缺失', f'{e}; pip install .[{site_name}]')
+            continue
         if not site_class:
             log.error(f"未知站点: {site_name}")
             continue
@@ -58,6 +49,14 @@ def process_updates() -> List[Dict[str, Any]]:
 
         for record in records:
             try:
+                if not site_class.validate_record(record):
+                    raise ValueError('订阅记录缺少必填字段')
+                if hasattr(site_instance, 'build_tasks'):
+                    source_tasks = site_instance.build_tasks(record)
+                    for task in source_tasks:
+                        notifier.add_update(site_name, task['name'])
+                    tasks.extend(source_tasks)
+                    continue
                 chapters = site_instance.get_chapters(record)
                 uuids = site_instance.find_subsequent_uuids(chapters, record['latest_chapter'])
 
@@ -104,8 +103,11 @@ def update_chapter_record(site_name: str, comic_id: str, new_chapter: str, file_
 
     # 写回文件
     try:
-        with open(Path(config.DATA_PATH, file_path), 'w', encoding='utf-8') as f:
+        path = Path(config.DATA_PATH, file_path)
+        temporary = path.with_suffix(path.suffix + '.tmp')
+        with open(temporary, 'w', encoding='utf-8') as f:
             json.dump(site_data, f, indent=2, ensure_ascii=False)
+        temporary.replace(path)
         return True
     except Exception as e:
         log.error(f"更新updater.json失败: {e}")

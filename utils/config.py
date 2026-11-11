@@ -51,9 +51,12 @@ def reload():
     def get_conf(key, env_key, default):
         if key in json_conf and json_conf[key] is not None:
             if isinstance(default, bool):
-                return bool(json_conf[key])
+                return parse_bool(json_conf[key])
             return json_conf[key]
-        return os.getenv(env_key) or default
+        value = os.getenv(env_key)
+        if value is None:
+            return default
+        return parse_bool(value) if isinstance(default, bool) else value
 
     DOWNLOAD_PATH = get_conf("download_path", "CMNAS_DOWNLOAD_PATH", os.path.join(os.getcwd(), "downloads"))
     CBZ_PATH = get_conf("cbz_path", "CMNAS_CBZ_PATH", os.path.join(os.getcwd(), "cbz"))
@@ -84,6 +87,17 @@ def reload():
     PUSH_MARKDOWN = get_conf("push_markdown", "PUSH_MARKDOWN", True)
 
     log.info("配置已重新加载")
+
+
+def parse_bool(value):
+    if isinstance(value, str):
+        return value.strip().lower() in ('true', '1', 'yes', 'on')
+    return bool(value)
+
+
+def get_setting(key, env_key, default=None):
+    value = load_system_config().get(key)
+    return value if value is not None else os.getenv(env_key, default)
 
 
 reload()

@@ -112,8 +112,9 @@ def set_cron_schedule(data: Dict[str, str] = Body(...)):
 @app.get("/api/schema")
 def get_dynamic_schema():
     schema = {}
-    for site_key, site_class in SITE_MAPPING.items():
+    for site_key in SITE_MAPPING:
         try:
+            site_class = SITE_MAPPING[site_key]
             field_meta = site_class.get_field_meta()
             schema[site_key] = {
                 "name": site_key,
@@ -157,6 +158,11 @@ def get_system_settings():
         "cm_username": config.CM_USERNAME,
         "cm_password": config.CM_PASSWORD,
         "cm_proxy": config.CM_PROXY.get('http', ''),
+        "jm_username": config.get_setting('jm_username', 'CMNAS_JM_USERNAME', ''),
+        "jm_password": config.get_setting('jm_password', 'CMNAS_JM_PASSWORD', ''),
+        "jm_option_file": config.get_setting('jm_option_file', 'CMNAS_JM_OPTION_FILE', ''),
+        "yamibo_cookie": config.get_setting('yamibo_cookie', 'CMNAS_YAMIBO_COOKIE', ''),
+        "yamibo_delay": config.get_setting('yamibo_delay', 'CMNAS_YAMIBO_DELAY', 4),
         "push_enable": config.PUSH_ENABLE,
         "push_server": config.PUSH_SERVER,
         "push_user": config.PUSH_USER,
